@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s);
 const app=$('#app'), overlay=$('#overlay'), player=$('#player');
-const repo='https://github.com/Kurrokin/rewatched', version='1.0.2';
+const repo='https://github.com/Kurrokin/rewatched', version='1.0.3';
 const domains=['watched.cx','www.watched.cx'];
 const paths={
   episodes:'M4 5h16v11H4zM7 20h10',previous:'M5 5v14m14-14-11 7 11 7z',skip:'M19 5v14M5 5l11 7-11 7z',
@@ -19,7 +19,7 @@ const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="'+(k==='play'?'
 
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clean=x=>String(x||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
-function load(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
+function load(k,d){try{const value=JSON.parse(localStorage.getItem(k));return Array.isArray(d)?(Array.isArray(value)?value.filter(x=>x&&typeof x==='object'):d):value??d}catch{return d}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{notify('TV storage is full')}}
 const cfg=Object.assign({showFallback:false,showLive:true,theme:'Midnight',layout:'Watched',showAnime:false,player:'Automatic',episodeLayout:'Classic',bar:'Server & soundtrack',host:domains[0],lang:'dub',size:50,auto:true,autoplay:true,skip:false,titles:'English'},load('preferences',{}));
 let refreshTask,foregroundTimer,scanGeneration=0;
@@ -74,7 +74,7 @@ const empty=(h,t)=>'<div class="empty"><h2>'+esc(h)+'</h2><p>'+esc(t)+'</p></div
 const chosen=(a,label,on)=>btn(a,esc(label),'btn chip '+(on?'selected':''));
 function visible(items){return (items||[]).filter(x=>cfg.showAnime||!x.anime)}
 function header(clear=false){
-  const pages=['Home','Movies','Shows',...(cfg.showAnime?['Anime']:[]),...(cfg.showLive?['Live TV']:[]),'Library','More'];
+  const pages=['Home','Movies','Shows',...(cfg.showAnime?['Anime']:[]),...(cfg.showLive?['Live TV']:[]),'Library'];
   return '<header class="'+(clear?'':'solid')+'"><nav>'+pages.map(p=>btn('page:'+p,p,state.page===p?'active':'')).join('')+'</nav><div class="tools">'+round('search','search','Search')+round('refresh','refresh','Refresh catalog and episodes')+(cfg.showFallback?round('web','globe','Open Watched website'):'')+round('settings','settings','Settings')+'</div></header>';
 }
 function compactTitle(a){const {key,title,cover,banner,season_year,format,average_score,episodeCount,season,anime,genres,language,votes}=a;return {key,title,cover,banner,season_year,format,average_score,episodeCount,season,anime,genres,language,votes}}
@@ -132,8 +132,7 @@ function titleActions(item){
   const choice=(key,glyph,label)=>btn('titleMenu:'+key,icon(glyph)+esc(label),'setting titleChoice');
   return choice('open','info','Go to title')+
     choice('list',listed?'check':'plus',listed?'Remove from My list':'Add to My list')+
-    (recent?choice('recent','close','Remove from Recently watched'):'')+
-    (recent&&!recent.hideContinue?choice('continue','close','Remove from Continue watching'):'');
+    (recent?choice('recent','close','Remove from Continue watching/Recently watched'):'');
 }
 function openTitleMenu(item){
   menuTitle=item;
@@ -155,12 +154,11 @@ function chooseTitleAction(choice){
   }else{
     const recent=historyList.find(same);
     if(!recent)return;
-    if(choice==='recent')historyList=historyList.filter(x=>!same(x));
-    else if(choice==='continue')recent.hideContinue=true;
-    else return;
+    if(choice!=='recent')return;
+    historyList=historyList.filter(x=>!same(x));
     save('recent',historyList);
-    notify(choice==='recent'?'Removed from Recently watched and Continue watching':'Removed from Continue watching');
-    if(state.page==='Library'&&(state.tab!==1||choice==='continue'))return;
+    notify('Removed from Continue watching and Recently watched');
+    if(state.page==='Library'&&state.tab!==1)return;
     if(state.page!=='Home'&&state.page!=='Library'&&state.page!=='Detail')return;
   }
   // A deleted card cannot regain focus. Prefer its neighbour or the active tab.
@@ -298,7 +296,7 @@ function content(){
     const list=visible(state.tab===2?updatesList:state.tab?historyList:saved);
     body+='<div class="actions">'+chosen('tab:0','My list',!state.tab)+chosen('tab:1','Recently watched',state.tab===1)+chosen('tab:2','New releases',state.tab===2)+(state.tab===1&&list.length?btn('clear','Clear history','btn chip'):'')+'</div>'+(list.length?grid(list):empty(state.tab===2?'You’re up to date':state.tab?'No history yet':'Save a title for later',state.tab===2?'Refresh to check for new titles and episodes.':state.tab?'Movies and episodes you open will appear here.':'Choose + on a title to save it here.'));
   }
-  if(p==='More')body+='<section class="list">'+setting('page:Discover','Search catalog')+setting('page:Schedule','My schedule')+setting('providers','Streaming services')+(cfg.showLive?setting('page:Live TV','Live TV','Website'):'')+(cfg.showFallback?setting('web','Full website'):'')+setting('report','Report a bug')+setting('updates','Check for updates')+setting('settings','Settings')+'</section>';
+
   return header()+'<main class="wrap">'+body+'</main>';
 }
 function focus(el,scroll=true){
@@ -365,7 +363,7 @@ async function scanLibrary(){
   let changed=false;
   // One request at a time so playback and navigation retain priority.
   for(const item of visible(items).filter(x=>x.format==='Series')){
-    if(generation!==scanGeneration||document.hidden)break;
+    if(generation!==scanGeneration||document.hidden||watch)break;
     try{
       const fresh=await read({kind:'counts',id:item.key,single:true});
       if(generation!==scanGeneration)return;
@@ -413,7 +411,7 @@ async function refreshCatalog(manual=false){
 function onForeground(){
   if(watch)showControls();
   clearTimeout(foregroundTimer);
-  foregroundTimer=setTimeout(()=>{if(!document.hidden&&state.ready)refreshCatalog()},250);
+  foregroundTimer=setTimeout(()=>{if(!document.hidden&&state.ready&&!watch)refreshCatalog()},250);
 }
 function loading(){
   if(state.page==='Home'&&!homeData){
@@ -464,7 +462,7 @@ async function navigate(page,extra={},mode='push'){
   state={...extra,page,ready:false};
   try{
     if(page!=='Home'||!homeData||extra.refresh){
-      if(!['More','Library','Discover'].includes(page))loading();
+      if(!['Library','Discover'].includes(page))loading();
       const data=await pageData(page,extra);
       if(id!==serial)return;
       if(page==='Home'){acceptCatalog(data);scanLibrary()}
@@ -480,7 +478,7 @@ async function navigate(page,extra={},mode='push'){
     if(extra.play)startEpisode(extra.ep||resumeNumber());
   }catch(e){
     if(id!==serial)return;
-    if(page==='Home'&&(homeData=load('catalog',null))){remember([...homeData.trending,...homeData.rows.flatMap(r=>r.items),...saved,...historyList]);state.ready=true;render();notify('Showing saved titles. Check your connection.');return}
+    if(page==='Home'&&(homeData=load('catalog',null))&&Array.isArray(homeData.trending)&&homeData.trending.length&&Array.isArray(homeData.rows)){remember([...homeData.trending,...homeData.rows.flatMap(r=>r.items),...saved,...historyList]);state.ready=true;render();notify('Showing saved titles. Check your connection.');return}
     state.failure=e.message;loadError();
 
   }
@@ -508,6 +506,7 @@ function settings(sel,open){
   const groups=[
     ['Appearance',cfg.layout+' · '+cfg.theme,setting('layout','Home layout',cfg.layout)+setting('showAnime','Show Anime',toggleLabel('showAnime'))+setting('showLive','Show Live TV',toggleLabel('showLive'))+setting('episodeLayout','Episode layout',cfg.episodeLayout)+setting('bar','Playback bar',cfg.bar)+setting('theme','Theme',cfg.theme)+setting('titles','Title language',cfg.titles)],
     ['Playback',cfg.showFallback?cfg.player:'Automatic',(cfg.showFallback?setting('player','Open playback in',cfg.player):'')+'<p>Watched controls playback on hosted pages. These preferences apply to direct video.</p>'+setting('audio','Soundtrack',cfg.lang==='dub'?'English':'Original')+setting('size','Subtitle size',cfg.size+'%')+setting('autoplay','Auto play',toggleLabel('autoplay'))+setting('auto','Auto next episode',toggleLabel('auto'))+setting('skip','Skip intro & outro',toggleLabel('skip'))],
+    ['Browse','Catalog',setting('page:Schedule','My schedule')+setting('providers','Streaming services')],
     ['Connection',host,setting('showFallback','Show website fallback',toggleLabel('showFallback'))+setting('domains','Watched domain',host)+setting('refresh','Refresh catalog',lastSync?new Date(lastSync).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'')+(cfg.showFallback?setting('web','Open website'):'')],
     ['About','Version '+version,setting('updates','Check for updates')+setting('report','Report a bug')+'<p>Unofficial TV client. Your local list and viewing history stay on this TV.</p>']
   ];
@@ -597,17 +596,40 @@ function hideControls(){
   clearTimeout(controlsTimer);
   bar.classList.add('hide');player.classList.add('quiet');clearPreview();focusTimeline();
 }
+function togglePlayerMenu(){ if(watch.quality)finishQuality();else openPlayerSettings(); }
+let greenPress;
+function cancelGreen(){
+  if(greenPress)clearTimeout(greenPress.timer);
+  greenPress=null;
+}
+function releaseGreen(ev){
+  if(!greenPress||(ev.keyCode!==404&&ev.key!=='ColorF1Green'))return;
+  const press=greenPress;
+  cancelGreen();
+  if(press.long||!watch||watch!==press.owner||watch.quality||watch.settings||watch.closing||overlay.innerHTML)return;
+  const bar=player.querySelector('.controls');
+  if(bar?.classList.contains('hide'))showControls();else if(bar)hideControls();
+}
+document.addEventListener('keyup',releaseGreen);
+window.addEventListener('blur',cancelGreen);
+document.addEventListener('visibilitychange',cancelGreen);
 function remoteColor(ev){
   const key=ev.keyCode||({ColorF1Green:404,ColorF2Yellow:405,ColorF3Blue:406})[ev.key];
   if(!watch||![404,405,406].includes(key))return false;
   ev.preventDefault();
-  if(ev.repeat||watch.closing||watch.quality||watch.settings||watch.reloading)return true;
-  const bar=player.querySelector('.controls');
-  if(!bar||player.querySelector('.transitionView:not(.leaving)'))return true;
+  if(ev.repeat||watch.closing||watch.reloading)return true;
+  if(!player.querySelector('.controls')||player.querySelector('.transitionView:not(.leaving)'))return true;
   if(key===404){
-    if(bar.classList.contains('hide'))showControls();else hideControls();
-  }else if(key===405)swapSoundtrack();
-  else toggleCaptions();
+    if(greenPress)return true;
+    const press=greenPress={owner:watch,long:false};
+    press.timer=setTimeout(()=>{
+      if(press!==greenPress||watch!==press.owner||watch.closing||watch.reloading)return;
+      press.long=true;
+      togglePlayerMenu();
+    },650);
+  }else if(!watch.quality&&!watch.settings&&!overlay.innerHTML){
+    if(key===405)swapSoundtrack();else toggleCaptions();
+  }
   return true;
 }
 function showControls(){
@@ -1036,7 +1058,13 @@ function move(code){
   const root=watch?player:overlay.innerHTML?overlay:app;
   const el=document.activeElement;
   if(!root.contains(el))return focus(root.querySelector('button'));
-  const r=el.getBoundingClientRect(),horizontal=code===37||code===39,sign=code===37||code===38?-1:1;
+  const horizontal=code===37||code===39,sign=code===37||code===38?-1:1;
+  // Moving along a shelf should not measure every poster on the page.
+  if(horizontal&&el.parentElement?.matches('.rail')){
+    const next=sign<0?el.previousElementSibling:el.nextElementSibling;
+    if(next?.matches('button:not([disabled])'))return focus(next);
+  }
+  const r=el.getBoundingClientRect();
   // A pinned range selector can overlap earlier rows. Traverse the actual grid.
   if(!horizontal&&el.closest('.episodes .list')){
     const grid=el.parentElement,items=Array.from(grid.children);

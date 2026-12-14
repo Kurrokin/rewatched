@@ -1,5 +1,11 @@
 # ReWatched 1.0.2 handoff
 
+## 1.0.3 · December 14, 2026
+
+The More tab is gone. Its catalog shortcuts are in Settings → Browse. Select Aurora Liquid Glass under Appearance for matching launcher materials. Opening uses a composited red spinner. Tap Green for the controls or hold it for 650 ms to toggle player settings during direct playback. The hosted website handles its own controls. Hold OK on a title and choose **Remove from Continue watching/Recently watched** to clear both lists and its resume position. My list is unchanged.
+
+All 25 local tests passed. The C4 installer reported success. No TV or emulator tests were run for this version.
+
 Version 1.0.2 is published. Actual Watched stream playback remains unverified. The physical remote was not tested.
 
 ## 1.0.2 verification

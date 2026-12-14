@@ -1,5 +1,11 @@
 # ReWatched 1.0.2 features and controls
 
+## 1.0.3 · December 14, 2026
+
+The More tab is gone. Its catalog shortcuts are in Settings → Browse. Select Aurora Liquid Glass under Appearance for matching launcher materials. Opening uses a composited red spinner. Tap Green for the controls or hold it for 650 ms to toggle player settings during direct playback. The hosted website handles its own controls. Hold OK on a title and choose **Remove from Continue watching/Recently watched** to clear both lists and its resume position. My list is unchanged.
+
+All 25 local tests passed. The C4 installer reported success. No TV or emulator tests were run for this version.
+
 ReWatched is an unofficial webOS TV app for Watched. Its catalog comes from public HTML at `watched.cx` and `www.watched.cx`. Our code makes no Watched API calls. The published version is [1.0.2](https://github.com/Kurrokin/rewatched/releases/tag/v1.0.2). It passed 24 automated tests and inspector-simulated checks on OSE and LG C4. Actual Watched playback remains unverified. No physical remote was tested.
 
 ## Browsing and website fallback
@@ -24,7 +30,7 @@ ReWatched reads public page data from [watched.cx](https://watched.cx/home) and 
 
 Hold Magic Remote OK for 650 ms on a focused title or press and hold it with the pointer. Pointer hover alone does not open the menu. Featured Watch, Details, and My list controls are included. Short presses retain their existing action.
 
-The ordered menu starts with **Go to title**, then **Add to My list** or **Remove from My list**, then where relevant **Remove from Recently watched** or **Remove from Continue watching**. Go to title opens the main title page without starting playback. Removing from Recently watched clears that title's local history and resume and removes it from Continue watching. Removing from Continue watching hides it from Home and Up next but retains history and resume until it is played again. No action affects another title. Back dismisses the menu.
+Title actions start with Go to title and My list. The combined removal action clears both history surfaces for one title.
 
 On both OSE and LG C4, inspector-simulated OK and pointer click holds checked action order, repeat-OK prevention, My list changes, both history actions, Go to title, Back, and unchanged short presses. On OSE in the foreground, checked the first card and rendered title-button bindings across all seven layouts. Watched layout also checked featured Watch, My list, and Details controls. These featured controls were not checked on the LG C4.
 
