@@ -1,5 +1,11 @@
 # Known limitations
 
+## Version 1.0.2 status
+
+- All 24 automated tests passed. Title-card actions and direct-media color buttons were checked with inspector input on OSE and LG C4. No physical remote was tested.
+- Sample English and Japanese track labels pointed to the same source. This verified source selection only, not Japanese audio.
+- Actual Watched-stream playback remains unverified. The last hosted playback check in 1.0.1 stopped at phone confirmation.
+
 ## Version 1.0.1 status
 
 - All 20 automated tests passed. Website-toggle and Live TV visibility behavior were checked on OSE and LG C4. Playback of a real Watched title remains unverified.
