@@ -1,0 +1,8 @@
+{
+  "id": "io.github.kurrokin.rewatched.service",
+  "services": [{
+    "name": "io.github.kurrokin.rewatched.service",
+    "description": "Read public ReWatched pages and check published versions",
+    "commands": [{"name":"read","public":true}]
+  }]
+}
