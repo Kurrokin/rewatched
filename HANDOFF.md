@@ -1,6 +1,21 @@
-# ReWatched 1.0.1 handoff
+# ReWatched 1.0.2 handoff
 
-The app behavior and sample media checks are recorded below. The current public release is [1.0.1](https://github.com/Kurrokin/rewatched/releases/tag/v1.0.1). Playback of an actual Watched stream remains unverified.
+Version 1.0.2 is published. Actual Watched stream playback remains unverified. The physical remote was not tested.
+
+## 1.0.2 verification
+
+- All 24 automated tests passed.
+- On both OSE and LG C4, inspector-simulated OK holds on focused titles and pointer click holds checked the action order, repeated-OK prevention, My list add/remove, Recently watched removal, Continue watching hide, Go to title, Back, and unchanged short presses. Pointer hover alone does not open the menu.
+- In the OSE foreground, checked the first card and all rendered title-button bindings across seven home layouts. On the Watched layout, also checked featured Watch, My list, and Details controls. These featured controls were not checked on the LG C4.
+- On OSE, the W3C MP4 sample verified Green control visibility, Blue subtitle on/off with a test caption track, and Yellow switching between English and Japanese labels while preserving position. Both labels referred to the same sample. This verifies source selection only and does not confirm Japanese audio.
+- On the LG C4, the Apple HLS sample verified Green control visibility, Blue subtitle on/off with a test caption track, and Yellow English/Japanese label switching while preserving playback position. The labels referred to the same sample and do not confirm Japanese audio.
+- The last hosted playback check in 1.0.1 stopped at phone confirmation. Actual Watched playback is unverified.
+
+Hold Magic Remote OK for 650 ms on a focused title or press and hold it with the pointer. The ordered actions are Go to title, My list add/remove, then the relevant history action. Go to title opens the main title page without playback. Remove from Recently watched clears history and resume for that title and removes it from Continue watching. Remove from Continue watching only hides it from Home and Up next, keeping history and resume until it is played again. No action affects other titles. Back dismisses the menu.
+
+On direct video, Green toggles TV controls, Yellow switches English and Japanese track labels when available, and Blue toggles subtitles. Watched hosted playback retains its own controls.
+
+## ReWatched 1.0.1 handoff (previous release)
 
 ## 1.0.1 checks
 

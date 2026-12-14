@@ -328,3 +328,13 @@ header nav button{font-size:1.15rem;padding:0 .92rem}
 .provider:focus img{filter:grayscale(1) brightness(0);opacity:1}
 .siteHero .wordArt{filter:drop-shadow(0 .2rem .55rem #0009) drop-shadow(0 0 .4rem #ffffff3a)}
 .siteHero .pips button:focus{border-radius:1rem}
+
+/* Title actions share the app's sheet and focus styles. */
+.titleSummary{display:flex;align-items:center;gap:1.45rem;padding:1.2rem 0 1.8rem;margin-bottom:1.15rem;border-bottom:1px solid var(--line)}
+.titleSummary h2{font-size:1.65rem;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;margin:0 0 .45rem}
+.titleSummary small{color:var(--soft);font-size:1.1rem}
+.titleSummary .menuCover{width:6rem;height:9rem;border-radius:.65rem;object-fit:cover;flex-shrink:0}
+.sheet .titleChoice{justify-content:flex-start;align-items:center;gap:1rem;min-height:4rem;font-size:1.23rem}
+.titleChoice svg{flex-shrink:0;width:1.45rem;height:1.45rem}
+button.holding{animation:holdTitle .65s ease-out forwards}
+@keyframes holdTitle{0%,30%{outline-offset:.14rem}100%{outline:solid .22rem var(--hot);outline-offset:.38rem}}

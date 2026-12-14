@@ -1,5 +1,16 @@
 # ReWatched tasks
 
+## Release · 1.0.2
+
+- [x] Pass all 24 automated tests.
+- [x] Verify 650 ms title-card actions, ordering, single-title effects, short presses, and Back with inspector input on OSE and LG C4.
+- [x] Verify Green, Yellow, and Blue shortcuts on sample direct video on both devices.
+- [x] Verify all seven layout first cards and rendered title-button bindings in the OSE foreground. Check featured Watch, My list, and Details on the Watched layout.
+- [x] Publish release 1.0.2.
+- [x] Verify the Library history tab reads Recently watched on OSE.
+- [ ] Verify physical Magic Remote input and hosted Watched playback controls.
+- [ ] Confirm actual Watched playback after site verification succeeds.
+
 ## Release · 1.0.1
 
 - [x] Add a black launch background and small red in-app spinner.

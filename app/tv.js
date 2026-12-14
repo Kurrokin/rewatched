@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s);
 const app=$('#app'), overlay=$('#overlay'), player=$('#player');
-const repo='https://github.com/Kurrokin/rewatched', version='1.0.1';
+const repo='https://github.com/Kurrokin/rewatched', version='1.0.2';
 const domains=['watched.cx','www.watched.cx'];
 const paths={
   episodes:'M4 5h16v11H4zM7 20h10',previous:'M5 5v14m14-14-11 7 11 7z',skip:'M19 5v14M5 5l11 7-11 7z',
@@ -66,7 +66,7 @@ const img=(url,cls='',lazy=false)=>/^https:\/\//.test(url||'')?'<img alt="" clas
 const cover=a=>a.cover_image?.extra_large||a.cover_image?.large||a.cover||'';
 const banner=a=>a.banner_image||a.banner||a.episode?.thumbnail||cover(a);
 const epPath=(a,n)=>'/'+a.key.replace('-','/')+(a.format==='Movie'?'':'?s='+(a.season??1)+'&e='+n);
-const btn=(action,label,cls='btn',aria='')=>'<button data-action="'+esc(action)+'" class="'+cls+'" '+(aria?'aria-label="'+esc(aria)+'"':'')+'>'+label+'</button>';
+const btn=(action,label,cls='btn',aria='',item=null)=>'<button data-action="'+esc(action)+'" class="'+cls+'" '+(item===null?'':'data-title-index="'+item+'" aria-haspopup="dialog" ')+(aria?'aria-label="'+esc(aria)+'"':'')+'>'+label+'</button>';
 const round=(a,k,l)=>btn(a,icon(k),'round',l);
 const setting=(a,k,v='')=>btn(a,esc(k)+'<small>'+esc(v)+'</small>'+icon('next'),'setting');
 const head=t=>'<div class="kicker">'+esc(t)+'</div>';
@@ -92,10 +92,10 @@ function siteHeroMarkup(){
   return hero;
 }
 function siteHome(){
-  return header(true)+'<main>'+siteHeroMarkup()+services()+rail('Continue watching',visible(historyList),true)+rail('New since your last visit',visible(updatesList),true)+homeData.rows.map(r=>rail(r.title,r.items)).join('')+'</main>';
+  return header(true)+'<main>'+siteHeroMarkup()+services()+rail('Continue watching',continueItems(),true)+rail('New since your last visit',visible(updatesList),true)+homeData.rows.map(r=>rail(r.title,r.items)).join('')+'</main>';
 }
 setInterval(()=>{
-  if(cfg.layout!=='Watched'||state.page!=='Home'||!state.ready||state.paused||document.hidden||watch||overlay.innerHTML||!$('.siteHero')||$('main').scrollTop>0)return;
+  if(cfg.layout!=='Watched'||state.page!=='Home'||!state.ready||state.paused||hold||document.hidden||watch||overlay.innerHTML||!$('.siteHero')||$('main').scrollTop>0)return;
   const active=document.activeElement;
   if(!active?.matches('.siteHero .primary'))return;
   state.slide=((state.slide||0)+1)%homeData.trending.length;
@@ -106,6 +106,7 @@ function toggle(a){
   const i=saved.findIndex(o=>o.key===a.key);
   if(i<0)saved.unshift(compactTitle(a));else saved.splice(i,1);
   save('saved',saved);notify(i<0?'Added to My list':'Removed from My list');
+  if(current()?.key!==a.key)return;
   const b=$('[data-action="save"]');if(b){b.innerHTML=b.closest('.duo')?icon(i<0?'check':'plus'):saveLabel(a);b.setAttribute('aria-label',i<0?'Remove from My list':'Add to My list')}
 }
 const saveLabel=a=>saved.some(o=>o.key===a.key)?icon('check')+' In my list':icon('plus')+' My list';
@@ -119,9 +120,102 @@ function hero(a,detail=false){
   (playable?btn('watch',icon('play')+(resume&&a.format!=='Movie'&&resume.season===a.season?' Play S'+a.season+' E'+resume.n:state.ep&&a.format!=='Movie'?' Play E'+state.ep:' Play'),'btn primary'):'')+btn('save',saveLabel(a))+ (detail?'':btn('details',icon('info')+' Details'))+'</div></div>'+
   (detail?'':'<div class="pips">'+homeData.trending.slice(0,5).map((x,i)=>btn('slide:'+i,'',i===(state.slide||0)?'on':'',title(x))).join('')+'</div>')+'</section>';
 }
+// Keep the actual card data, including the season, even on shelves with repeated titles.
+const titleItems=[];
+let menuTitle=null,hold=null,ignoreClickUntil=0;
+function titleButton(item,markup,cls){
+  return btn('detail:'+item.key,markup,cls,'',titleItems.push(item)-1);
+}
+function continueItems(){return visible(historyList).filter(x=>!x.hideContinue)}
+function titleActions(item){
+  const same=x=>x.key===item.key,recent=historyList.find(same),listed=saved.some(same);
+  const choice=(key,glyph,label)=>btn('titleMenu:'+key,icon(glyph)+esc(label),'setting titleChoice');
+  return choice('open','info','Go to title')+
+    choice('list',listed?'check':'plus',listed?'Remove from My list':'Add to My list')+
+    (recent?choice('recent','close','Remove from Recently watched'):'')+
+    (recent&&!recent.hideContinue?choice('continue','close','Remove from Continue watching'):'');
+}
+function openTitleMenu(item){
+  menuTitle=item;
+  const description=[item.format,item.season_year].filter(Boolean).join(' · ');
+  const summary='<div class="titleSummary">'+img(cover(item)||banner(item),'menuCover')+
+    '<div><h2>'+esc(title(item))+'</h2><small>'+esc(description)+'</small></div></div>';
+  sheet('Title options',summary+titleActions(item),'titleMenu:open');
+}
+function chooseTitleAction(choice){
+  const item=menuTitle,origin=sheetFocus;
+  if(!item)return;
+  const id=item.key,same=x=>x.key===id;
+  const adjacent=origin?.nextElementSibling||origin?.previousElementSibling;
+  closeSheet();
+  if(choice==='open')return navigate('Detail',{id});
+  if(choice==='list'){
+    toggle(item);
+    if(state.page!=='Library'||state.tab)return;
+  }else{
+    const recent=historyList.find(same);
+    if(!recent)return;
+    if(choice==='recent')historyList=historyList.filter(x=>!same(x));
+    else if(choice==='continue')recent.hideContinue=true;
+    else return;
+    save('recent',historyList);
+    notify(choice==='recent'?'Removed from Recently watched and Continue watching':'Removed from Continue watching');
+    if(state.page==='Library'&&(state.tab!==1||choice==='continue'))return;
+    if(state.page!=='Home'&&state.page!=='Library'&&state.page!=='Detail')return;
+  }
+  // A deleted card cannot regain focus. Prefer its neighbour or the active tab.
+  const target=state.page==='Library'?adjacent?.dataset.action||'tab:'+(state.tab||0):
+    origin?.closest('.rail')?adjacent?.dataset.action:origin?.dataset.action;
+  render(target);
+}
+function heldTitle(button){
+  if(!button||watch||overlay.innerHTML||!app.contains(button))return;
+  if(button.dataset.titleIndex!=null)return titleItems[button.dataset.titleIndex];
+  if(button.matches('.hero [data-action="watch"],.hero [data-action="save"],.hero [data-action="details"]'))return current();
+}
+function cancelHold(){
+  if(!hold)return;
+  clearTimeout(hold.timer);hold.button.classList.remove('holding');hold=null;
+}
+function beginHold(button,input){
+  const item=heldTitle(button);
+  if(!item)return false;
+  cancelHold();focus(button,false);
+  const h=hold={button,input,opened:false};
+  button.classList.add('holding');
+  h.timer=setTimeout(()=>{
+    if(hold!==h||!button.isConnected||heldTitle(button)!==item)return cancelHold();
+    h.opened=true;button.classList.remove('holding');openTitleMenu(item);
+  },650);
+  return true;
+}
+document.addEventListener('keyup',e=>{
+  if(e.keyCode!==13||hold?.input!=='key')return;
+  e.preventDefault();
+  const {button,opened}=hold;cancelHold();
+  if(!opened&&button.isConnected&&button===document.activeElement)button.click();
+});
+document.addEventListener('mousedown',e=>{
+  if(e.button!==0)return;
+  ignoreClickUntil=0;
+  if(!hold)beginHold(e.target.closest('button'),'pointer');
+});
+document.addEventListener('mouseup',()=>{
+  if(hold?.input!=='pointer')return;
+  if(hold.opened)ignoreClickUntil=Date.now()+500;
+  cancelHold();
+});
+document.addEventListener('mousemove',e=>{
+  if(hold?.input==='pointer'&&!hold.opened&&!hold.button.contains(e.target))cancelHold();
+});
+document.addEventListener('contextmenu',e=>{if(hold||heldTitle(e.target.closest('button')))e.preventDefault()});
+document.addEventListener('dragstart',e=>{if(hold)e.preventDefault()});
+document.addEventListener('wheel',cancelHold,{passive:true});
+document.addEventListener('pointercancel',cancelHold);
+window.addEventListener('blur',cancelHold);
 function card(a,wide=false){
   const n=a.format==='Movie'?null:a.n;
-  return btn('detail:'+a.key,'<div class="pic">'+img(wide?(a.episode?.thumbnail||banner(a)):cover(a),'',true)+(n?'<span class="ep">S'+esc(a.season??1)+' E'+esc(n)+'</span>':'')+(a.durationSec?'<div class="progress" style="width:'+Math.min(100,a.time*100/a.durationSec)+'%"></div>':'')+'</div><strong>'+esc(title(a))+'</strong><small>'+esc(a.slot||(state.page==='Library'&&a.episodeCount?a.episodeCount+' episodes':'')||[a.format,a.season_year,a.average_score?'★ '+(a.average_score/10).toFixed(1):''].filter(Boolean).join('  ·  '))+'</small>','card'+(wide?' wide':''));
+  return titleButton(a,'<div class="pic">'+img(wide?(a.episode?.thumbnail||banner(a)):cover(a),'',true)+(n?'<span class="ep">S'+esc(a.season??1)+' E'+esc(n)+'</span>':'')+(a.durationSec?'<div class="progress" style="width:'+Math.min(100,a.time*100/a.durationSec)+'%"></div>':'')+'</div><strong>'+esc(title(a))+'</strong><small>'+esc(a.slot||(state.page==='Library'&&a.episodeCount?a.episodeCount+' episodes':'')||[a.format,a.season_year,a.average_score?'★ '+(a.average_score/10).toFixed(1):''].filter(Boolean).join('  ·  '))+'</small>','card'+(wide?' wide':''));
 }
 const rail=(label,items,wide=false)=>!items?.length?'':'<section class="shelf"><div class="shelf-head"><h2>'+esc(label)+'</h2><small>'+items.length+(items.length===1?' title':' titles')+'</small></div><div class="rail">'+items.map(x=>card(x,wide)).join('')+'</div></section>';
 const grid=items=>'<div class="grid">'+items.map(x=>card(x)).join('')+'</div>';
@@ -136,19 +230,19 @@ function home(){
   }
   if(cfg.layout==='Spotlight'){
     const items=[...d.trending,...d.latest_aired,...d.new_on_site,...d.upcoming],a=items[state.preview||0]||items[0];
-    return header()+'<div class="split"><section id="preview">'+preview(a)+'</section><section class="list">'+items.map((x,i)=>btn('detail:'+x.key,img(x.episode?.thumbnail||banner(x),'',true)+'<span><b class="clamp">'+esc(title(x))+'</b><small>'+esc(x.episode?'Episode '+x.episode.episode_number:(x.genres||[]).join(' · '))+'</small></span>'+icon('next'),'line preview-'+i)).join('')+'</section></div>';
+    return header()+'<div class="split"><section id="preview">'+preview(a)+'</section><section class="list">'+items.map((x,i)=>titleButton(x,img(x.episode?.thumbnail||banner(x),'',true)+'<span><b class="clamp">'+esc(title(x))+'</b><small>'+esc(x.episode?'Episode '+x.episode.episode_number:(x.genres||[]).join(' · '))+'</small></span>'+icon('next'),'line preview-'+i)).join('')+'</section></div>';
   }
-  return header(true)+'<main>'+hero(current())+rail('Continue watching',visible(historyList),true)+rail('New since your last visit',visible(updatesList),true)+rail('Top shows this week',d.latest_aired,true)+rail('Trending now',d.trending)+rail('Movies of the week',d.new_on_site)+rail('Top rated',d.upcoming)+'</main>';
+  return header(true)+'<main>'+hero(current())+rail('Continue watching',continueItems(),true)+rail('New since your last visit',visible(updatesList),true)+rail('Top shows this week',d.latest_aired,true)+rail('Trending now',d.trending)+rail('Movies of the week',d.new_on_site)+rail('Top rated',d.upcoming)+'</main>';
 }
 function streamingHome(d){
-  const heroView=hero(current()),recent=rail('Continue watching',visible(historyList),true),fresh=rail('New releases',visible(updatesList),true);
+  const continuing=continueItems(),heroView=hero(current()),recent=rail('Continue watching',continuing,true),fresh=rail('New releases',visible(updatesList),true);
   const ranked=()=>'<section class="shelf"><div class="shelf-head"><h2>Top 10 movies this week</h2></div><div class="rail ranked">'+d.new_on_site.slice(0,10).map((x,i)=>'<div class="rankItem"><b>'+(i+1)+'</b>'+card(x)+'</div>').join('')+'</div></section>';
   if(cfg.layout==='Netflix')return header(true)+'<main>'+heroView+recent+ranked()+fresh+rail('Just added',d.new_on_site)+rail('Top shows this week',d.latest_aired,true)+rail('Top rated',d.upcoming)+'</main>';
   if(cfg.layout==='Prime Video'){
     const tabs=['For you','TV series','Movies','Top rated','New releases'];
     return header()+'<main class="hub"><div class="channels">'+tabs.map((t,i)=>chosen('channel:'+i,t,i===0)).join('')+'</div>'+heroView+recent+fresh+rail('Top shows this week',d.latest_aired,true)+rail('Popular series',d.trending,true)+rail('Recently added',d.new_on_site)+rail('Top rated',d.upcoming)+'</main>';
   }
-  return '<div class="sideHome">'+header(true)+'<main>'+heroView+rail(visible(historyList).length?'Up next':'Up next · Shows',visible(historyList).length?visible(historyList):d.latest_aired,true)+fresh+rail('Top picks',d.trending,true)+rail('Movies of the week',d.new_on_site)+rail('Top rated',d.upcoming)+'</main></div>';
+  return '<div class="sideHome">'+header(true)+'<main>'+heroView+rail(continuing.length?'Up next':'Up next · Shows',continuing.length?continuing:d.latest_aired,true)+fresh+rail('Top picks',d.trending,true)+rail('Movies of the week',d.new_on_site)+rail('Top rated',d.upcoming)+'</main></div>';
 }
 const preview=a=>img(cover(a),'poster')+'<h2 class="clamp">'+esc(title(a))+'</h2>'+meta(a)+'<p class="clamp">'+esc(clean(a.description))+'</p>';
 function episodeButton(e){
@@ -202,7 +296,7 @@ function content(){
   if(p==='Schedule')body+='<p>Recent and upcoming episodes from saved and recently watched series</p>'+grid(d.items)+(d.items.length?'':empty('No dated episodes','Save a show to add it to the schedule.'));
   if(p==='Library'){
     const list=visible(state.tab===2?updatesList:state.tab?historyList:saved);
-    body+='<div class="actions">'+chosen('tab:0','My list',!state.tab)+chosen('tab:1','Recently opened',state.tab===1)+chosen('tab:2','New releases',state.tab===2)+(state.tab===1&&list.length?btn('clear','Clear history','btn chip'):'')+'</div>'+(list.length?grid(list):empty(state.tab===2?'You’re up to date':state.tab?'No history yet':'Save a title for later',state.tab===2?'Refresh to check for new titles and episodes.':state.tab?'Movies and episodes you open will appear here.':'Choose + on a title to save it here.'));
+    body+='<div class="actions">'+chosen('tab:0','My list',!state.tab)+chosen('tab:1','Recently watched',state.tab===1)+chosen('tab:2','New releases',state.tab===2)+(state.tab===1&&list.length?btn('clear','Clear history','btn chip'):'')+'</div>'+(list.length?grid(list):empty(state.tab===2?'You’re up to date':state.tab?'No history yet':'Save a title for later',state.tab===2?'Refresh to check for new titles and episodes.':state.tab?'Movies and episodes you open will appear here.':'Choose + on a title to save it here.'));
   }
   if(p==='More')body+='<section class="list">'+setting('page:Discover','Search catalog')+setting('page:Schedule','My schedule')+setting('providers','Streaming services')+(cfg.showLive?setting('page:Live TV','Live TV','Website'):'')+(cfg.showFallback?setting('web','Full website'):'')+setting('report','Report a bug')+setting('updates','Check for updates')+setting('settings','Settings')+'</section>';
   return header()+'<main class="wrap">'+body+'</main>';
@@ -230,6 +324,7 @@ function focus(el,scroll=true){
   if(el.closest('header')&&$('main'))$('main').scrollTop=0;
 }
 function render(target){
+  titleItems.length=0;
   document.body.className=(cfg.theme==='Aurora Liquid Glass'?'glass aurora':cfg.theme==='Liquid Glass'?'glass':'')+' '+({Watched:'site',Netflix:'theater','Prime Video':'prime','Apple TV':'lounge'}[cfg.layout]||'');
   app.innerHTML=content();
   const detail=$('main.detail');
@@ -259,7 +354,7 @@ function acceptCatalog(data){
   save('catalog',data);save('lastSync',lastSync);save('newTitles',updatesList);
 }
 function rerenderPreservingFocus(){
-  if(watch||overlay.innerHTML||!state.ready||document.activeElement?.tagName==='INPUT')return;
+  if(watch||hold||overlay.innerHTML||!state.ready||document.activeElement?.tagName==='INPUT')return;
   const main=$('main'),top=main?.scrollTop||0,active=document.activeElement?.dataset.action;
   render(active);
   if(!active&&$('main'))$('main').scrollTop=top;
@@ -402,6 +497,7 @@ function sheet(name,html,focusAction){
   focus([...overlay.querySelectorAll('button')].find(b=>b.dataset.action===focusAction)||overlay.querySelector('.setting')||overlay.querySelector('button'));
 }
 function closeSheet(){
+  menuTitle=null;
   if(!overlay.innerHTML)return;
   overlay.innerHTML='';if(sheetFocus?.isConnected)focus(sheetFocus);sheetFocus=null;
 }
@@ -495,6 +591,25 @@ function stay(){
 function focusTimeline(){
   if(watch){watch.row='timeline';focus(player.querySelector('.track'),false)}
 }
+function hideControls(){
+  const bar=player.querySelector('.controls');
+  if(!bar)return;
+  clearTimeout(controlsTimer);
+  bar.classList.add('hide');player.classList.add('quiet');clearPreview();focusTimeline();
+}
+function remoteColor(ev){
+  const key=ev.keyCode||({ColorF1Green:404,ColorF2Yellow:405,ColorF3Blue:406})[ev.key];
+  if(!watch||![404,405,406].includes(key))return false;
+  ev.preventDefault();
+  if(ev.repeat||watch.closing||watch.quality||watch.settings||watch.reloading)return true;
+  const bar=player.querySelector('.controls');
+  if(!bar||player.querySelector('.transitionView:not(.leaving)'))return true;
+  if(key===404){
+    if(bar.classList.contains('hide'))showControls();else hideControls();
+  }else if(key===405)swapSoundtrack();
+  else toggleCaptions();
+  return true;
+}
 function showControls(){
   const c=player.querySelector('.controls');
   if(!watch||!c||watch.quality||watch.closing)return;
@@ -503,7 +618,7 @@ function showControls(){
   clearTimeout(controlsTimer);
   controlsTimer=setTimeout(()=>{
     if(watch?.playing&&!watch.quality&&!watch.closing){
-      c.classList.add('hide');player.classList.add('quiet');clearPreview();focusTimeline();
+      hideControls();
     }
   },4700);
 }
@@ -577,7 +692,7 @@ function playerSettingsContent(){
     btn('applyQuality','Apply & return'+icon('check'),'playOption')+
     entry('quality','Quality',w.source.quality)+entry('subtitle','Subtitles',w.caption||'Off')+
     entry('captionSize','Subtitle size',cfg.size+'%')+entry('speed','Playback speed',w.rate+'×')+
-    entry('playerLang','Soundtrack',w.source.language)+entry('server','Video server',w.source.name)+
+    entry('playerLang','Soundtrack',w.activeAudio||w.source.language)+entry('server','Video server',w.source.name)+
     '</div></section>';
 }
 function menuKeys(event){
@@ -626,6 +741,61 @@ function finishQuality(){
   watch.quality=null;focusTimeline();showControls();
   if(resume)send('play');
 }
+function languageOf(label){
+  if(/^(en|eng|english)\b/i.test(label))return 'en';
+  if(/^(ja|jpn|jp|japanese)\b|日本語/i.test(label))return 'ja';
+  return '';
+}
+function selectSource(source){
+  const w=watch,v=player.querySelector('video');
+  w.source=source;w.activeAudio=null;w.seek=w.time;w.resume=!w.quality&&w.playing;
+  v.src=source.url;
+  const server=$('.controls [data-action="server"]'),audio=$('.controls [data-action="playerLang"]');
+  if(server)server.textContent=source.name;
+  if(audio)audio.textContent=source.language;
+}
+function swapSoundtrack(){
+  const w=watch,v=player.querySelector('video');
+  if(!v)return;
+  const tracks=Array.from(v.audioTracks||[]);
+  const language=t=>languageOf(t?.language)||languageOf(t?.label);
+  const active=language(tracks.find(t=>t.enabled))||languageOf(w.source.language);
+  const target=active==='en'?'ja':'en',label=target==='ja'?'Japanese':'English';
+  const track=tracks.find(t=>language(t)===target);
+  if(track){
+    for(const t of tracks)t.enabled=t===track;
+    w.activeAudio=label;
+    const button=$('.controls [data-action="playerLang"]');
+    if(button)button.textContent=label;
+  }else{
+    const sources=w.sources.filter(s=>languageOf(s.language)===target);
+    const next=sources.find(s=>s.name===w.source.name&&s.quality===w.source.quality)||
+      sources.find(s=>s.quality===w.source.quality)||sources[0];
+    if(!next)return notify(label+' audio unavailable');
+    selectSource(next);
+  }
+  notify(label+' audio');
+}
+function subtitleTracks(v){
+  return Array.from(v.textTracks).filter(t=>t.kind==='subtitles'||t.kind==='captions');
+}
+function setCaption(tracks,selected){
+  for(const track of tracks)track.mode=track===selected?'showing':'disabled';
+  if(selected)watch.lastCaption=selected;
+  watch.caption=selected?(selected.label||selected.language||'On'):'Off';
+}
+function toggleCaptions(){
+  const v=player.querySelector('video');
+  if(!v)return;
+  const tracks=subtitleTracks(v);
+  if(!tracks.length)return notify('No subtitles for this stream');
+  const active=tracks.find(t=>t.mode==='showing');
+  if(active)watch.lastCaption=active;
+  const preferred=tracks.includes(watch.lastCaption)?watch.lastCaption:
+    tracks.find(t=>languageOf(t.language||t.label)==='en')||tracks[0];
+  setCaption(tracks,active?null:preferred);
+  notify('Subtitles · '+watch.caption);
+}
 function changeOption(action){
   const w=watch,v=player.querySelector('video');
   if(!v)return;
@@ -636,11 +806,10 @@ function changeOption(action){
     const rates=[.5,.75,1,1.25,1.5,2];
     v.playbackRate=w.rate=rates[(rates.indexOf(w.rate)+1)%rates.length];
   }else if(action==='subtitle'){
-    const tracks=Array.from(v.textTracks);
+    const tracks=subtitleTracks(v);
     if(!tracks.length)return notify('No subtitle tracks for this source');
     const next=(tracks.findIndex(t=>t.mode==='showing')+1)%(tracks.length+1);
-    tracks.forEach((t,i)=>t.mode=i===next?'showing':'disabled');
-    w.caption=tracks[next]?.label||tracks[next]?.language||'Off';
+    setCaption(tracks,tracks[next]);
   }else{
     const field=({server:'name',quality:'quality',playerLang:'language'})[action];
     if(!field)return;
@@ -648,18 +817,13 @@ function changeOption(action){
     if(options.length<2)return notify('No alternative available for this stream');
     const next=options[(options.indexOf(w.source[field])+1)%options.length];
     const choices=w.sources.filter(s=>s[field]===next);
-    w.source=choices.find(s=>s.language===w.source.language&&s.name===w.source.name)||choices.find(s=>s.language===w.source.language)||choices[0];
-    w.seek=w.time;w.resume=!w.quality&&w.playing;
-    v.src=w.source.url;
-    const server=$('.controls [data-action="server"]'),audio=$('.controls [data-action="playerLang"]');
-    if(server)server.textContent=w.source.name;
-    if(audio)audio.textContent=w.source.language;
+    selectSource(choices.find(s=>s.language===w.source.language&&s.name===w.source.name)||choices.find(s=>s.language===w.source.language)||choices[0]);
   }
   if(w.quality)openPlayerSettings(action);
 }
 function rememberOpening(a,n){
   const old=historyList.find(x=>x.key===a.key&&x.n===n&&x.season===a.season);
-  historyList=[{...old,...compactTitle(a),n},...historyList.filter(x=>x.key!==a.key)].slice(0,36);
+  historyList=[{...old,...compactTitle(a),n,hideContinue:false},...historyList.filter(x=>x.key!==a.key)].slice(0,36);
   save('recent',historyList);
 }
 function useBrowser(){return cfg.showFallback&&cfg.player==='TV browser'}
@@ -814,6 +978,7 @@ function action(key){
     case 'rotate':state.paused=!state.paused;return render('rotate');
     case 'seasons':return sheet('Choose season',state.data.seasons.map(s=>setting('season:'+s.n,s.n===0?'Specials':'Season '+s.n,s.count+' episodes')).join(''),'season:'+current().season);
     case 'season':return navigate('Detail',{id:state.id,season:+v},'replace');
+    case 'titleMenu':return chooseTitleAction(v);
     case 'close':return closeSheet();
     case 'quitApp':return window.close();
     case 'settings':return settings();
@@ -917,6 +1082,8 @@ document.addEventListener('focusin',e=>{
 });
 document.addEventListener('keydown',ev=>{
   const k=ev.keyCode;
+  if(remoteColor(ev))return;
+  if(k!==13&&hold)cancelHold();
   if(k===461||k===27||(k===8&&ev.target.tagName!=='INPUT')){ev.preventDefault();back();return}
   if(ev.target.id==='query'){
     if(k===13){ev.preventDefault();action('submit');return}
@@ -966,7 +1133,10 @@ document.addEventListener('keydown',ev=>{
   }
 
   if(k>=37&&k<=40){ev.preventDefault();move(k)}
-  if(k===13){ev.preventDefault();if(!ev.repeat)document.activeElement?.click()}
+  if(k===13){
+    ev.preventDefault();
+    if(!ev.repeat&&!hold&&!beginHold(document.activeElement,'key'))document.activeElement?.click();
+  }
 });
 document.addEventListener('mousemove',e=>{
   if(!watch||watch.quality||watch.closing||!e.target.closest('.reveal,.controls,.topControls,.upNext'))return;
@@ -984,9 +1154,14 @@ player.addEventListener('click',e=>{
 // A stationary pointer must not steal D-pad focus when a grid scrolls or redraws.
 document.addEventListener('mousemove',e=>{
   const b=e.target.closest('button');
-  if(b&&!b.closest('.hide')&&b!==document.activeElement)focus(b,false);
+  if(!hold&&b&&(!overlay.innerHTML||overlay.contains(b))&&!b.closest('.hide')&&b!==document.activeElement)focus(b,false);
 });
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(b)action(b.dataset.action);else if(e.target===overlay)closeSheet()});
+document.addEventListener('click',e=>{
+  if(e.detail&&Date.now()<ignoreClickUntil){e.preventDefault();return}
+  const b=e.target.closest('button');
+  if(b&&(!overlay.innerHTML||overlay.contains(b)))action(b.dataset.action);
+  else if(e.target===overlay)closeSheet();
+});
 document.addEventListener('wheel',e=>{const rail=e.target.closest('.rail');if(rail&&Math.abs(e.deltaY)>0){e.preventDefault();rail.scrollLeft+=Math.sign(e.deltaY)*innerWidth*.21}},{passive:false});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(watch){send('pause');storeProgress()}}else onForeground()});
 // Route the platform Back button through the same confirmation and navigation as key events.
