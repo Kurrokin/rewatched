@@ -1,0 +1,15 @@
+{
+  "id": "io.github.kurrokin.rewatched",
+  "version": "1.0.0",
+  "type": "web",
+  "title": "ReWatched",
+  "appDescription": "Unofficial TV client for Watched with seven home layouts, three episode views, local watchlists and episode updates.",
+  "iconUri": "https://raw.githubusercontent.com/Kurrokin/rewatched/main/app/largeIcon.png",
+  "sourceUrl": "https://github.com/Kurrokin/rewatched",
+  "rootRequired": false,
+  "ipkUrl": "https://github.com/Kurrokin/rewatched/releases/download/v1.0.0/io.github.kurrokin.rewatched_1.0.0_all.ipk",
+  "ipkHash": {
+    "sha256": "60b0f31f06786cfff4243714503b53c430e5d74c1f9e390bf1840ac214f27e4d"
+  },
+  "ipkSize": 73464
+}
