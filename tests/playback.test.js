@@ -62,13 +62,12 @@ test('one TV toolbar has one timeline and one settings control',()=>{
   assert.deepEqual(skips,[['rewind','−10s'],['forward','+10s'],['skipAhead','+30s']]);
   assert.doesNotMatch(toolbar,/quality|captions|\+85s|playerBrowser|provider|returnTV|screenshot|picture.in.picture|fullscreen/i);
 });
-test('Open in browser appears once and last in playback settings for both server states',()=>{
+test('browser action stays out of playback settings with fallback enabled',()=>{
   const {run}=harness();
   for(const alternate of [true,false]){
-    const html=run("watch.lang='dub';watch.source={name:'HD-2',language:'English',quality:'Auto'};watch.alternate="+alternate+";playerSettingsContent()");
+    const html=run("cfg.showFallback=true;watch.lang='dub';watch.source={name:'HD-2',language:'English',quality:'Auto'};watch.alternate="+alternate+";playerSettingsContent()");
     const actions=Array.from(html.matchAll(/data-action="([^"]+)"/g),m=>m[1]);
-    assert.equal(actions.at(-1),'playerBrowser');
-    assert.equal(actions.filter(id=>id==='playerBrowser').length,1);
+    assert.equal(actions.includes('playerBrowser'),false);
     assert.ok(actions.includes('server')&&actions.includes('quality')&&actions.includes('subtitle'));
     assert.ok(actions.includes('applyQuality')&&actions.includes('playerLang'));
     assert.match(html,/Video server<.*HD-2/);
@@ -89,7 +88,7 @@ test('bar visibility does not remove options from player settings',()=>{
     const html=run('cfg.bar=choices.bar['+i+'];controls()');
     assert.equal(html.includes('data-action="server"'),server);
     assert.equal(html.includes('data-action="playerLang"'),audio);
-    assert.match(run('playerSettingsContent()'),/playerLang.*Original.*server.*HD-1.*playerBrowser/);
+    assert.match(run('playerSettingsContent()'),/playerLang.*Original.*server.*HD-1/);
   }
 });
 test('episode layouts preserve numbers, titles and runtimes',()=>{
@@ -111,12 +110,34 @@ test('movie, TV and specials routes preserve season and episode',()=>{
   assert.equal(run("epPath({format:'Movie',key:'movie-771'},1)"),'/movie/771');
   assert.equal(run("epPath({format:'Series',key:'tv-13',season:0},8)"),'/tv/13?s=0&e=8');
 });
-test('local Library and website remain available without an account prompt',()=>{
+test('website shortcuts are opt-in and independent from the local Library',()=>{
   const {run}=harness();
   const header=run('header()');
   assert.match(header,/page:Library/);
-  assert.match(header,/data-action="web"/);
+  assert.doesNotMatch(header,/data-action="web"/);
   const more=run("watch=null;state.page='More';content()");
-  const settings=run("sheet=(_,body)=>body;settings()");
+  const settings=run("let markup;sheet=(_,body)=>{markup=body};settings(null,'Connection');markup");
+  assert.match(settings,/data-action="showFallback"/);
+  assert.doesNotMatch(more+settings,/data-action="(?:web|open:)/);
+  assert.match(run('cfg.showFallback=true;header()'),/data-action="web"/);
+  assert.match(run("settings(null,'Connection');markup"),/data-action="web"/);
   assert.doesNotMatch(header+more+settings,/account|sign[ -]?in|signedHome|profile/i);
+});
+test('startup shows the spinner before the first script and uses a black launch screen',()=>{
+  const app=file=>readFileSync(join(__dirname,'../app',file));
+  const info=JSON.parse(app('appinfo.json'));
+  assert.equal(info.splashColor,'#000000');
+  const image=app(info.splashBackground);
+  assert.deepEqual([image.readUInt32BE(16),image.readUInt32BE(20)],[1920,1080]);
+  assert.match(app('index.html').toString(),/class="startup"[^>]*><div class="spinner"><\/div>[^]*<script src="tv.js"/);
+});
+test('Live TV can be hidden independently of Anime and website shortcuts',()=>{
+  const {run}=harness();
+  run("watch=null;state.page='More'");
+  assert.match(run('header()'),/page:Live TV/);
+  assert.match(run('content()'),/page:Live TV/);
+  assert.doesNotMatch(run('cfg.showLive=false;cfg.showAnime=cfg.showFallback=true;header()+content()'),/page:Live TV/);
+  assert.match(run('header()'),/page:Anime/);
+  assert.equal(run("cfg.player='TV browser';useBrowser()"),true);
+  assert.equal(run('cfg.showFallback=false;useBrowser()'),false);
 });
