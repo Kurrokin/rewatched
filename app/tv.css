@@ -114,6 +114,8 @@ input{background:var(--panel);width:31rem;cursor:text}
 .center{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem}
 .center h2{font-size:2.1rem}
 .spinner{width:2.7rem;height:2.7rem;border:.25rem solid var(--line);border-top-color:var(--hot);border-radius:4rem;animation:spin .9s linear infinite}
+.startup{position:fixed;inset:0;background:#000;display:grid;place-items:center}
+.startup .spinner{width:40px;height:40px;border:4px solid #480712;border-top-color:#ff2545;border-right-color:#ff2545;animation-duration:.8s}
 @keyframes spin{to{transform:rotate(360deg)}}
 #notice:not(:empty){position:fixed;bottom:3.7rem;left:50%;transform:translateX(-50%);padding:1rem 1.6rem;border-radius:1rem;z-index:15;background:#fbfbfd;color:#171820;box-shadow:0 .6rem 2rem #0008;text-align:center}
 #player:not(:empty){position:absolute;inset:0;z-index:7;background:black}
@@ -265,8 +267,6 @@ header nav{margin-left:-1rem}
 .playOption svg{width:1.2rem;height:1.2rem}
 .playOption:focus,.glass .playOption:focus{box-shadow:none;outline:none;background:var(--hot);color:var(--bg)}
 .playOption:focus small{color:inherit}
-.playOption.browserLink{margin-top:.75rem;position:relative}
-.playOption.browserLink:before{content:"";position:absolute;bottom:calc(100% + .36rem);width:calc(100% - 1.8rem);height:1px;background:var(--line)}
 .choosing .controls,.choosing .topControls,.choosing .upNext{display:none}
 .qualityPanel{position:absolute;inset:0;background:linear-gradient(90deg,transparent,#03050ad9);z-index:3}
 .qualityCopy{position:absolute;bottom:4.4rem;right:4rem;width:26rem;padding:1.5rem 1.7rem}
@@ -328,4 +328,3 @@ header nav button{font-size:1.15rem;padding:0 .92rem}
 .provider:focus img{filter:grayscale(1) brightness(0);opacity:1}
 .siteHero .wordArt{filter:drop-shadow(0 .2rem .55rem #0009) drop-shadow(0 0 .4rem #ffffff3a)}
 .siteHero .pips button:focus{border-radius:1rem}
-

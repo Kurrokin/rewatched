@@ -1,5 +1,17 @@
 # ReWatched tasks
 
+## Release · 1.0.1
+
+- [x] Add a black launch background and small red in-app spinner.
+- [x] Add **Settings → Connection → Show website fallback**, off by default.
+- [x] Hide website shortcuts and external browser playback choices when fallback is off while retaining GitHub actions and the in-app hosted player.
+- [x] Add **Settings → Appearance → Show Live TV**, on by default and independent of Anime and website fallback.
+- [x] Keep Live TV browser launch available when its separate visibility setting is on.
+- [x] Pass the 20 automated tests and check website fallback persistence, hidden error shortcut, Live TV toggle, navigation, sample media controls, and exit confirmation on OSE and LG C4.
+- [ ] Confirm actual Watched playback after site verification succeeds.
+- [ ] Verify physical Magic Remote input and Live TV channel playback.
+- [x] Publish the 1.0.1 release after app and sample media verification.
+
 - [x] Set up the public repository, issue form, inbox and release manifests.
 - [x] Read Watched public catalog pages without a Watched API integration.
 - [x] Add the Watched layout, six alternative layouts, three themes and an optional Anime tab.

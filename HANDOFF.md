@@ -1,4 +1,19 @@
-# ReWatched 1.0.0 handoff
+# ReWatched 1.0.1 handoff
+
+The app behavior and sample media checks are recorded below. The current public release is [1.0.1](https://github.com/Kurrokin/rewatched/releases/tag/v1.0.1). Playback of an actual Watched stream remains unverified.
+
+## 1.0.1 checks
+
+- All 20 automated tests passed. The total was counted from the two test files in this repository.
+- On OSE at 1920 × 1080, verified the black app screen with a centered 40px animated red spinner at (960, 540). This is the app screen. No operating system launch frames were observed.
+- On both OSE and LG C4, website fallback could be turned on and off and the setting persisted. On OSE the error-screen website shortcut was hidden by default.
+- On both devices, Show Live TV appeared in navigation and More. Its on/off setting was independent of Anime and website fallback. The Live TV browser handoff and channel playback were not tested for this release.
+- On OSE, played a W3C MP4 fixture. On the LG C4, played an Apple HLS fixture, sought with the pointer, used D-pad controls, opened native settings without a browser action, and confirmed the exit prompt. These were sample media fixtures, not Watched streams.
+- The public Watched movie page again requested phone confirmation. The video remained at 0, so playback of an actual Watched title remains unverified.
+
+Website fallback is off by default. It hides website shortcuts and external browser playback choices while GitHub actions and the in-app hosted player remain. The playback menu has no website button. Show Live TV is on by default, independent of website fallback and Anime. The browser playback option appears only when website fallback is enabled.
+
+## ReWatched 1.0.0 handoff (historical)
 
 The app ID is `io.github.kurrokin.rewatched`. The package includes the UI and a local HTML reader. ReAnime has its own ID, settings and installation.
 
@@ -13,7 +28,7 @@ The app ID is `io.github.kurrokin.rewatched`. The package includes the UI and a 
 
 ## Release
 
-Build instructions are in [README.md](README.md). The [1.0.0 release](https://github.com/Kurrokin/rewatched/releases/tag/v1.0.0) uses the same IPK as the last installation. SHA-256 is `60b0f31f06786cfff4243714503b53c430e5d74c1f9e390bf1840ac214f27e4d`.
+The current public release is [1.0.1](https://github.com/Kurrokin/rewatched/releases/tag/v1.0.1). Build instructions are in [README.md](README.md). The following hash and IPK details belong to historical release 1.0.0. Its SHA-256 was `60b0f31f06786cfff4243714503b53c430e5d74c1f9e390bf1840ac214f27e4d`.
 
 ## Returned files
 

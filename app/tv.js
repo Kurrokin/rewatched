@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s);
 const app=$('#app'), overlay=$('#overlay'), player=$('#player');
-const repo='https://github.com/Kurrokin/rewatched', version='1.0.0';
+const repo='https://github.com/Kurrokin/rewatched', version='1.0.1';
 const domains=['watched.cx','www.watched.cx'];
 const paths={
   episodes:'M4 5h16v11H4zM7 20h10',previous:'M5 5v14m14-14-11 7 11 7z',skip:'M19 5v14M5 5l11 7-11 7z',
@@ -21,7 +21,7 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const clean=x=>String(x||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
 function load(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{notify('TV storage is full')}}
-const cfg=Object.assign({theme:'Midnight',layout:'Watched',showAnime:false,player:'Automatic',episodeLayout:'Classic',bar:'Server & soundtrack',host:domains[0],lang:'dub',size:50,auto:true,autoplay:true,skip:false,titles:'English'},load('preferences',{}));
+const cfg=Object.assign({showFallback:false,showLive:true,theme:'Midnight',layout:'Watched',showAnime:false,player:'Automatic',episodeLayout:'Classic',bar:'Server & soundtrack',host:domains[0],lang:'dub',size:50,auto:true,autoplay:true,skip:false,titles:'English'},load('preferences',{}));
 let refreshTask,foregroundTimer,scanGeneration=0;
 let updatesList=load('newTitles',[]),lastSync=load('lastSync',0);
 let host=cfg.host, saved=load('saved',[]), historyList=load('recent',[]);
@@ -56,6 +56,7 @@ async function read(params){
 }
 function launch(id,params){return bridge('luna://com.webos.applicationManager/launch',{id,params})}
 async function browser(path){
+  if(!path.startsWith(repo+'/')&&!(cfg.showFallback||(path==='/live'&&cfg.showLive)))return;
   const url=path.startsWith(repo+'/')?path:'https://'+host+path;
   try{await launch('com.webos.app.browser',{target:url})}
   catch{try{await launch('com.webos.app.enactbrowser',{url,target:url})}catch{notify('TV browser unavailable. Open '+url)}}
@@ -73,8 +74,8 @@ const empty=(h,t)=>'<div class="empty"><h2>'+esc(h)+'</h2><p>'+esc(t)+'</p></div
 const chosen=(a,label,on)=>btn(a,esc(label),'btn chip '+(on?'selected':''));
 function visible(items){return (items||[]).filter(x=>cfg.showAnime||!x.anime)}
 function header(clear=false){
-  const pages=['Home','Movies','Shows',...(cfg.showAnime?['Anime']:[]),'Live TV','Library','More'];
-  return '<header class="'+(clear?'':'solid')+'"><nav>'+pages.map(p=>btn('page:'+p,p,state.page===p?'active':'')).join('')+'</nav><div class="tools">'+round('search','search','Search')+round('refresh','refresh','Refresh catalog and episodes')+round('web','globe','Open Watched website')+round('settings','settings','Settings')+'</div></header>';
+  const pages=['Home','Movies','Shows',...(cfg.showAnime?['Anime']:[]),...(cfg.showLive?['Live TV']:[]),'Library','More'];
+  return '<header class="'+(clear?'':'solid')+'"><nav>'+pages.map(p=>btn('page:'+p,p,state.page===p?'active':'')).join('')+'</nav><div class="tools">'+round('search','search','Search')+round('refresh','refresh','Refresh catalog and episodes')+(cfg.showFallback?round('web','globe','Open Watched website'):'')+round('settings','settings','Settings')+'</div></header>';
 }
 function compactTitle(a){const {key,title,cover,banner,season_year,format,average_score,episodeCount,season,anime,genres,language,votes}=a;return {key,title,cover,banner,season_year,format,average_score,episodeCount,season,anime,genres,language,votes}}
 function services(){
@@ -159,10 +160,10 @@ function details(){
   const {title:a,episodes:eps,seasons}=state.data, start=state.start||0;
   const related=rail('More like this',a.relations);
   const credits=a.cast?.length?'<p class="cast"><b>Cast</b> &nbsp;'+esc(a.cast.join(' · '))+'</p>':'';
-  if(a.format==='Movie')return header(true)+'<main class="detail">'+hero(a,true)+'<section class="episodes">'+credits+'<div class="actions">'+btn('web',icon('external')+' Open in browser','btn chip')+'</div></section>'+related+'</main>';
+  if(a.format==='Movie')return header(true)+'<main class="detail">'+hero(a,true)+'<section class="episodes">'+credits+(cfg.showFallback?'<div class="actions">'+btn('web',icon('external')+' Open in browser','btn chip')+'</div>':'')+'</section>'+related+'</main>';
   const groups=eps.length>24?'<div class="actions">'+btn('chunk:-1',icon('back'),'round','Previous episodes')+btn('ranges',(start+1)+' – '+Math.min(start+24,eps.length),'btn chip')+btn('chunk:1',icon('next'),'round','Next episodes')+'</div>':'';
   return header(true)+'<main class="detail">'+hero(a,true)+'<section class="episodes"><div class="row"><h2>Episodes <small> &nbsp;'+eps.length+'</small></h2>'+groups+btn('seasons',a.season===0?'Specials':'Season '+a.season,'btn chip')+'</div>'+
-    (eps.length?'<div class="list episode'+esc(cfg.episodeLayout)+'">'+eps.slice(start,start+24).map(episodeButton).join('')+'</div>':'<p>Check the website for release dates and availability.</p>') +credits+'<div class="actions">'+btn('web',icon('external')+' Open in browser','btn chip')+'</div></section>'+related+'</main>';
+    (eps.length?'<div class="list episode'+esc(cfg.episodeLayout)+'">'+eps.slice(start,start+24).map(episodeButton).join('')+'</div>':'<p>No episodes available yet.</p>') +credits+(cfg.showFallback?'<div class="actions">'+btn('web',icon('external')+' Open in browser','btn chip')+'</div>':'')+'</section>'+related+'</main>';
 }
 let index=new Map(),animeData;
 remember(load('titles',[]));
@@ -183,7 +184,7 @@ function localResults(f={},offset=0){
 function discover(){
   const f=state.filters||{},d=state.data,offset=state.offset||0;
   return '<h1>Search catalog</h1><div class="actions"><input id="query" maxlength="90" type="search" placeholder="Movies and series" aria-label="Search titles" value="'+esc(f.q||'')+'">'+btn('submit',icon('search')+' Search','btn primary')+btn('filters',icon('settings')+' Filters')+btn('random','Surprise me')+btn('reset','Reset')+'</div>'+
-    '<p>'+d.total+' matches in titles loaded on this TV &nbsp; '+esc(Object.values(f).filter(Boolean).join(' · '))+'</p>'+grid(d.results)+'<div class="actions">'+(offset?btn('prev','Previous'):'')+(d.total>offset+d.results.length?btn('next','Next page'):'')+btn('web','Browse all titles on Watched '+icon('external'),'btn chip')+'</div>';
+    '<p>'+d.total+' matches in titles loaded on this TV &nbsp; '+esc(Object.values(f).filter(Boolean).join(' · '))+'</p>'+grid(d.results)+'<div class="actions">'+(offset?btn('prev','Previous'):'')+(d.total>offset+d.results.length?btn('next','Next page'):'')+(cfg.showFallback?btn('web','Browse all titles on Watched '+icon('external'),'btn chip'):'')+'</div>';
 }
 function content(){
   const p=state.page,d=state.data;
@@ -203,7 +204,7 @@ function content(){
     const list=visible(state.tab===2?updatesList:state.tab?historyList:saved);
     body+='<div class="actions">'+chosen('tab:0','My list',!state.tab)+chosen('tab:1','Recently opened',state.tab===1)+chosen('tab:2','New releases',state.tab===2)+(state.tab===1&&list.length?btn('clear','Clear history','btn chip'):'')+'</div>'+(list.length?grid(list):empty(state.tab===2?'You’re up to date':state.tab?'No history yet':'Save a title for later',state.tab===2?'Refresh to check for new titles and episodes.':state.tab?'Movies and episodes you open will appear here.':'Choose + on a title to save it here.'));
   }
-  if(p==='More')body+='<section class="list">'+setting('page:Discover','Search catalog')+setting('page:Schedule','My schedule')+setting('providers','Streaming services')+setting('open:live','Live TV','Website')+setting('web','Full website')+setting('report','Report a bug')+setting('updates','Check for updates')+setting('settings','Settings')+'</section>';
+  if(p==='More')body+='<section class="list">'+setting('page:Discover','Search catalog')+setting('page:Schedule','My schedule')+setting('providers','Streaming services')+(cfg.showLive?setting('page:Live TV','Live TV','Website'):'')+(cfg.showFallback?setting('web','Full website'):'')+setting('report','Report a bug')+setting('updates','Check for updates')+setting('settings','Settings')+'</section>';
   return header()+'<main class="wrap">'+body+'</main>';
 }
 function focus(el,scroll=true){
@@ -320,11 +321,13 @@ function onForeground(){
   foregroundTimer=setTimeout(()=>{if(!document.hidden&&state.ready)refreshCatalog()},250);
 }
 function loading(){
-  const startup=state.page==='Home'&&!homeData;
-  const spinner='<div class="spinner" role="status" aria-label="Loading"></div>';
-  app.innerHTML=(startup?'':header())+'<div class="center">'+spinner+
-    (startup?'':'<p>Connecting to '+esc(host)+'</p>')+'</div>';
-  if(!startup)focus(app.querySelector('.active')||app.querySelector('button'));
+  if(state.page==='Home'&&!homeData){
+    if(!app.querySelector('.startup'))app.innerHTML='<div class="startup" role="status" aria-label="Loading"><div class="spinner"></div></div>';
+    return;
+  }
+  app.innerHTML=header()+'<div class="center"><div class="spinner" role="status" aria-label="Loading"></div></div>';
+  focus(app.querySelector('.active')||app.querySelector('button'));
+
 }
 async function pageData(page,extra){
   if(page==='Home')return read({kind:'home'});
@@ -383,12 +386,16 @@ async function navigate(page,extra={},mode='push'){
   }catch(e){
     if(id!==serial)return;
     if(page==='Home'&&(homeData=load('catalog',null))){remember([...homeData.trending,...homeData.rows.flatMap(r=>r.items),...saved,...historyList]);state.ready=true;render();notify('Showing saved titles. Check your connection.');return}
-    app.innerHTML=header()+'<div class="center"><h2>Couldn’t load '+esc(page)+'</h2><p>'+esc(e.message)+'</p><div class="actions">'+btn('retry','Try again','btn primary')+btn('domains','Change site')+btn('web','Open in browser')+'</div></div>';
-    focus(app.querySelector('.primary'));
+    state.failure=e.message;loadError();
+
   }
 }
 
 
+function loadError(){
+  app.innerHTML=header()+'<div class="center"><h2>Couldn’t load '+esc(state.page)+'</h2><p>'+esc(state.failure)+'</p><div class="actions">'+btn('retry','Try again','btn primary')+btn('domains','Change domain')+(cfg.showFallback?btn('web','Open in browser'):'')+'</div></div>';
+  focus(app.querySelector('.primary'));
+}
 function sheet(name,html,focusAction){
   if(!overlay.innerHTML)sheetFocus=document.activeElement;
   overlay.innerHTML='<section class="sheet" role="dialog" aria-label="'+esc(name)+'"><div class="row"><h1>'+esc(name)+'</h1>'+round('close','close','Close')+'</div>'+html+'</section>';
@@ -403,9 +410,9 @@ function settings(sel,open){
   expanded=open??(sel?expanded:'');
   const toggleLabel=k=>cfg[k]?'On':'Off';
   const groups=[
-    ['Appearance',cfg.layout+' · '+cfg.theme,setting('layout','Home layout',cfg.layout)+setting('showAnime','Show Anime',toggleLabel('showAnime'))+setting('episodeLayout','Episode layout',cfg.episodeLayout)+setting('bar','Playback bar',cfg.bar)+setting('theme','Theme',cfg.theme)+setting('titles','Title language',cfg.titles)],
-    ['Playback',cfg.player,setting('player','Open playback in',cfg.player)+'<p>Watched controls playback on hosted pages. These preferences apply to direct video.</p>'+setting('audio','Soundtrack',cfg.lang==='dub'?'English':'Original')+setting('size','Subtitle size',cfg.size+'%')+setting('autoplay','Auto play',toggleLabel('autoplay'))+setting('auto','Auto next episode',toggleLabel('auto'))+setting('skip','Skip intro & outro',toggleLabel('skip'))],
-    ['Connection',host,setting('domains','Watched domain',host)+setting('refresh','Refresh catalog',lastSync?new Date(lastSync).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'')+setting('web','Open website')],
+    ['Appearance',cfg.layout+' · '+cfg.theme,setting('layout','Home layout',cfg.layout)+setting('showAnime','Show Anime',toggleLabel('showAnime'))+setting('showLive','Show Live TV',toggleLabel('showLive'))+setting('episodeLayout','Episode layout',cfg.episodeLayout)+setting('bar','Playback bar',cfg.bar)+setting('theme','Theme',cfg.theme)+setting('titles','Title language',cfg.titles)],
+    ['Playback',cfg.showFallback?cfg.player:'Automatic',(cfg.showFallback?setting('player','Open playback in',cfg.player):'')+'<p>Watched controls playback on hosted pages. These preferences apply to direct video.</p>'+setting('audio','Soundtrack',cfg.lang==='dub'?'English':'Original')+setting('size','Subtitle size',cfg.size+'%')+setting('autoplay','Auto play',toggleLabel('autoplay'))+setting('auto','Auto next episode',toggleLabel('auto'))+setting('skip','Skip intro & outro',toggleLabel('skip'))],
+    ['Connection',host,setting('showFallback','Show website fallback',toggleLabel('showFallback'))+setting('domains','Watched domain',host)+setting('refresh','Refresh catalog',lastSync?new Date(lastSync).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'')+(cfg.showFallback?setting('web','Open website'):'')],
     ['About','Version '+version,setting('updates','Check for updates')+setting('report','Report a bug')+'<p>Unofficial TV client. Your local list and viewing history stay on this TV.</p>']
   ];
   const items=groups.map(([name,summary,content])=>{
@@ -571,7 +578,6 @@ function playerSettingsContent(){
     entry('quality','Quality',w.source.quality)+entry('subtitle','Subtitles',w.caption||'Off')+
     entry('captionSize','Subtitle size',cfg.size+'%')+entry('speed','Playback speed',w.rate+'×')+
     entry('playerLang','Soundtrack',w.source.language)+entry('server','Video server',w.source.name)+
-    btn('playerBrowser','<span>Open in browser</span>'+icon('external'),'playOption browserLink')+
     '</div></section>';
 }
 function menuKeys(event){
@@ -656,13 +662,17 @@ function rememberOpening(a,n){
   historyList=[{...old,...compactTitle(a),n},...historyList.filter(x=>x.key!==a.key)].slice(0,36);
   save('recent',historyList);
 }
-function hosted(a,n,external=false){
+function useBrowser(){return cfg.showFallback&&cfg.player==='TV browser'}
+function hosted(a,n){
   const path=epPath(a,n);
   rememberOpening(a,n);
   if(watch)endPlayer();
   // OSE's web runtime cannot load the site's verification frame. Use the
   // separate browser there. Never proxy, inject into, or rehost the player.
-  if(external||cfg.player==='TV browser'||!/SmartTV/i.test(navigator.userAgent))return browser(path);
+  if(useBrowser()||!/SmartTV/i.test(navigator.userAgent)){
+    if(cfg.showFallback)return browser(path);
+    return notify('This device cannot open the hosted player.');
+  }
   if(domains.includes(host)){
     sessionStorage.setItem('returnTitle',JSON.stringify({id:a.key,season:a.season,ep:n}));
     location.assign('https://'+host+path);
@@ -702,7 +712,11 @@ function directPlayer(sources,tracks,continuous){
     w.playing=!v.paused;$('.controls [data-action="toggle"]').innerHTML=icon(w.playing?'pause':'play');showControls();
   };
   v.onended=()=>{if(w===watch&&cfg.auto&&!w.nextCanceled)advance()};
-  v.onerror=()=>{if(w===watch)hosted(w.a,w.n)};
+  v.onerror=()=>{
+    if(w!==watch)return;
+    if(cfg.showFallback)return hosted(w.a,w.n);
+    endPlayer();notify('Video unavailable. Try another title or refresh.');
+  };
   ticker=setInterval(storeProgress,8000);v.src=w.source.url;
 }
 async function startEpisode(n,continuous=false){
@@ -710,19 +724,20 @@ async function startEpisode(n,continuous=false){
   if(watch)disposePlayer();
   const a=current(),e=state.data.episodes.find(o=>o.n===n);
   if(!e?.play){notify('This episode is unavailable.');return}
-  if(cfg.player==='TV browser'&&(cfg.autoplay||continuous))return hosted(a,n,true);
+  if(useBrowser()&&(cfg.autoplay||continuous))return hosted(a,n);
   const id=++serial;
   watch={a,n,time:0,durationSec:0,playing:false,muted,label:e.t||'',row:'timeline'};
   player.innerHTML=transitionView(a,e);focus(player.querySelector('button'));
   let data;
-  try{if(cfg.player!=='TV browser')data=await read({kind:'play',id:a.key,ep:n,season:a.season})}catch{}
+  try{if(!useBrowser())data=await read({kind:'play',id:a.key,ep:n,season:a.season})}catch{}
   if(id!==serial||!watch)return;
+  if(!data&&!cfg.showFallback){endPlayer();notify('Playback page unavailable. Try again later.');return}
   if(data?.sources?.length){
     rememberOpening(a,n);directPlayer(data.sources,data.tracks,continuous);
   }else if(cfg.autoplay||continuous)hosted(a,n);
   else{
     const actions=$('.transitionView .actions');
-    actions.innerHTML=btn('hosted',icon('play')+' Play on Watched','btn primary')+btn('playerBrowser','Open in browser','btn')+btn('stop','Cancel','btn');
+    actions.innerHTML=btn('hosted',icon('play')+' Play','btn primary')+btn('stop','Cancel','btn');
     focus(actions.querySelector('button'));
   }
 }
@@ -746,7 +761,6 @@ function action(key){
   const [a,v,w]=key.split(':');
   if(watch){
     if(a==='hosted')return hosted(watch.a,watch.n);
-    if(a==='playerBrowser'){send('pause');rememberOpening(watch.a,watch.n);return browser(epPath(watch.a,watch.n))}
     if(watch.quality){
       if(a==='applyQuality')return finishQuality();
       return changeOption(a);
@@ -779,8 +793,12 @@ function action(key){
     return;
   }
   switch(a){
-    case 'page':return v==='Live TV'?browser('/live'):navigate(v,{refresh:v==='Home'},['Schedule','Discover'].includes(v)?'push':'root');
+    case 'page':return v==='Live TV'?(cfg.showLive&&browser('/live')):navigate(v,{refresh:v==='Home'},['Schedule','Discover'].includes(v)?'push':'root');
     case 'search':return navigate('Discover',{search:true});
+    case 'showFallback':case 'showLive':
+      cfg[a]=!cfg[a];save('preferences',cfg);
+      if(state.ready)render();else if(state.failure)loadError();else loading();
+      return settings(a,a==='showFallback'?'Connection':'Appearance');
     case 'retry':return navigate(state.page,{...state,ready:false},'replace');
     case 'web':return browser(state.page==='Detail'&&state.data?epPath(current(),resumeNumber()):state.page==='Provider'?'/'+state.provider:['Movies','Shows','Anime'].includes(state.page)?'/'+state.page.toLowerCase():'/home');
     case 'provider':return navigate('Provider',{provider:v,label:homeData.providers.find(x=>x.key===v)?.name});
@@ -796,7 +814,6 @@ function action(key){
     case 'rotate':state.paused=!state.paused;return render('rotate');
     case 'seasons':return sheet('Choose season',state.data.seasons.map(s=>setting('season:'+s.n,s.n===0?'Specials':'Season '+s.n,s.count+' episodes')).join(''),'season:'+current().season);
     case 'season':return navigate('Detail',{id:state.id,season:+v},'replace');
-    case 'open':return browser('/'+v);
     case 'close':return closeSheet();
     case 'quitApp':return window.close();
     case 'settings':return settings();
@@ -986,4 +1003,3 @@ navigate('Home',{},'root').then(()=>{
   const data=JSON.parse(returning);
   if(/^(tv|movie)-[0-9]+$/.test(data.id))navigate('Detail',data);
 });
-
